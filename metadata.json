@@ -1,0 +1,6 @@
+{
+  "name": "StoryFrame Studio",
+  "description": "Create expressive 2D animated storytime videos with AI scripts, multi-voice narration, dynamic captions, sound effects, and instant video export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

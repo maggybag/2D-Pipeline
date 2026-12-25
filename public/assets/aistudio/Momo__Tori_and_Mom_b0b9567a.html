@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Momo, Tori and Mom</title>
+<meta name="claude:search" content="Animated cartoon character preview of Momo, Tori and Mom. Tap buttons to change Momo's expression and outfit and watch all three blink and talk.">
+<style>:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}body{margin:0;background:#f3cbd3;text-align:center;font-family:sans-serif}canvas{width:100%;max-width:900px}button{margin:4px;padding:10px 14px;border:0;border-radius:20px;background:#fff;color:#4B2435;font-size:15px}</style></head><body>
+<canvas id="c" width="900" height="600"></canvas><div id="e"></div><div id="o"></div>
+<script>
+// drawMomo / drawTori / drawMom (ctx, x, y, scale, opts)
+// (x, y) = feet centre. At scale 1 a character is about 500px tall.
+// opts: { expr, outfit (Momo), mouthOpen 0-1, blink 0-1, gesture -1..1 }
+const INK = '#4B2435', SKIN = '#f2c2a2', K = 500 / 591;
+let _plaid;
+
+function plaid(ctx) {
+  if (_plaid) return _plaid;
+  const c = document.createElement('canvas'); c.width = c.height = 22;
+  const g = c.getContext('2d');
+  g.fillStyle = '#eca9c4'; g.fillRect(0, 0, 22, 22);
+  g.fillStyle = 'rgba(185,103,140,.55)'; g.fillRect(0, 3, 22, 4); g.fillRect(3, 0, 4, 22);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(0, 14, 22, 1.5); g.fillRect(14, 0, 1.5, 22);
+  _plaid = ctx.createPattern(c, 'repeat');
+  _plaid.setTransform(new DOMMatrix().rotate(12));
+  return _plaid;
+}
+function P(ctx, d, fill, stroke = true) {
+  const p = new Path2D(d);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
+  if (stroke) ctx.stroke(p);
+}
+function E(ctx, x, y, rx, ry, fill, stroke = false) {
+  ctx.beginPath(); ctx.ellipse(x, y, Math.max(rx, 0), Math.max(ry, 0), 0, 0, 7);
+  ctx.fillStyle = fill; ctx.fill(); if (stroke) ctx.stroke();
+}
+function begin(ctx, x, y, scale) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale * K, scale * K); ctx.translate(-200, -665);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3.2 / (scale * K); // constant 3.2px on screen
+  ctx.lineJoin = ctx.lineCap = 'round';
+}
+function options(o) {
+  return Object.assign({ expr: 'sweet', outfit: 'plaid', mouthOpen: 0, blink: 0, gesture: 0 }, o);
+}
+function pivot(ctx, x, y, angle, draw) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.translate(-x, -y); draw(); ctx.restore();
+}
+
+function face(ctx, o, iris, lashes) {
+  const e = o.expr, blink = Math.min(1, Math.max(0, o.blink));
+  [153, 247].forEach(x => E(ctx, x, 208, 14, 8, 'rgba(240,140,140,.55)'));
+  if (e === 'beet') [153, 247].forEach(x => E(ctx, x, 210, 13, 13, '#ff4f8b'));
+  [[170, -1], [230, 1]].forEach(([x, s]) => {
+    if (e === 'laugh') return P(ctx, `M${x-17} 190Q${x} 170 ${x+17} 190`);
+    if (blink > .85) return P(ctx, `M${x-18} 188Q${x} 200 ${x+18} 188`);
+    const r = e === 'shock' ? 8 : 12;
+    ctx.save(); ctx.translate(x, 188); ctx.scale(1, 1 - blink); ctx.translate(-x, -188);
+    ctx.save();
+    if (e === 'tired') { ctx.beginPath(); ctx.rect(x - 20, 185, 40, 25); ctx.clip(); }
+    E(ctx, x, 186, 17, 18, '#fff', true);
+    ctx.clip();
+    E(ctx, x - s, 188, r, r, iris); E(ctx, x - s, 188, r / 2, r / 2, '#22191c');
+    E(ctx, x - s + 4, 183, 3.5, 3.5, '#fff'); E(ctx, x - s - 4, 193, 1.8, 1.8, '#fff');
+    ctx.restore();
+    if (e === 'tired') P(ctx, `M${x-18} 185H${x+18}`);
+    if (e !== 'tired') {
+      ctx.save(); ctx.lineWidth *= 1.7;
+      P(ctx, `M${x-20} 177Q${x} 159 ${x+19} 177` + (lashes ? `M${x+s*20} 177l${s*7} -6` : ''));
+      ctx.restore();
+    }
+    ctx.restore();
+  });
+  if (e === 'tired') P(ctx, 'M158 209q12 6 24 0M218 209q12 6 24 0');
+  const by = e === 'shock' ? -9 : e === 'beet' ? -4 : 0;
+  ctx.save(); ctx.translate(0, by);
+  P(ctx, e === 'beet' || e === 'tired' ? 'M153 156q15-1 30-8M217 148q15 7 30 8' : 'M153 157q16-8 30-1M217 156q14-7 30 1');
+  ctx.restore();
+  P(ctx, 'M199 207l3 3');
+  const m = Math.min(1, Math.max(0, o.mouthOpen));
+  if (m > .05) {
+    E(ctx, 200, 227, 11 + 3 * m, 2 + 12 * m, '#8c2f45', true);
+    if (m > .4) E(ctx, 200, 227 + 7 * m, 7, 4 * m, '#e9798a');
+  } else if (e === 'laugh') P(ctx, 'M182 219q18 8 36 0q-6 21-18 21t-18-21', '#d9606c');
+  else if (e === 'shock') E(ctx, 200, 228, 9, 11, '#d9606c', true);
+  else if (e === 'tired') P(ctx, 'M191 228q9-4 18 0');
+  else if (e === 'beet') P(ctx, 'M186 228q5-8 9 0t9 0t9 0');
+  else P(ctx, 'M188 224q6-6 12-1q6-5 12 1q-12 12-24 0', '#d9606c');
+}
+const HEAD = 'M133 165q0 82 67 85q67-3 67-85q0-75-67-75t-67 75';
+const shine = (ctx, d) => {
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth *= 2; P(ctx, d); ctx.restore();
+};
+
+function arms(ctx, o, sleeve, long, hold) {
+  const arm = (d, cuff) => {
+    P(ctx, d, long ? sleeve : SKIN);
+    if (long) P(ctx, cuff, sleeve);
+  };
+  pivot(ctx, 165, 288, o.gesture * .12, () => {
+    E(ctx, 147, 420, 10, 12, SKIN, true);
+    arm('M165 282q-24 55-27 130l18 3q3-55 23-101z', 'M137 402l21 3-2 12-20-3z');
+  });
+  pivot(ctx, 236, 290, -o.gesture * .22, () => {
+    arm('M232 282q34 10 49 64l-35 52-15-13 25-40-28-30z', 'M246 377l17 13-7 12-18-14z');
+    hold();
+  });
+}
+
+function legs(ctx, pants, shoe, bows = true) {
+  P(ctx, 'M157 405H245L268 635H221L201 470L184 635H136Z', pants);
+  P(ctx, 'M135 633h48l3 30q-30 14-55-2zM221 633h48l8 28q-25 16-55 2z', shoe);
+  if (bows) P(ctx, 'M158 640l-17-8v17zm0 0l17-8v17zM247 640l-17-8v17zm0 0l17-8v17z', shoe);
+}
+const TORSO = 'M183 268Q162 280 164 310q12 40-5 98h86q-18-55-2-95q-8-35-27-45z';
+
+function drawMomo(ctx, x, y, scale, opts) {
+  const o = options(opts), fit = o.outfit;
+  begin(ctx, x, y, scale);
+  const pl = plaid(ctx);
+  const top = { plaid: pl, prep: '#fff8f2', hoodie: '#c9b6e4', cardigan: '#f5b8c9', pajamas: '#bfe0ee' }[fit] || pl;
+  P(ctx, 'M128 170C100 260 125 285 103 330c25 5 18 30 2 50c35 12 40-12 55-5h85c20 15 45 20 55-2c-30-18 0-40-10-60c-20-35 8-65-18-140z', '#3a231f');
+  const pants = fit === 'pajamas' ? '#bfe0ee' : fit === 'hoodie' ? '#8d829e' : fit === 'prep' ? SKIN : '#6f91a8';
+  legs(ctx, pants, fit === 'pajamas' ? '#fff' : '#ee9fbd');
+  if (fit === 'plaid' || fit === 'cardigan') {
+    P(ctx, 'M214 470l24-4 4 58-22 6zM234 560l27-5 3 45-25 3zM147 545l22 20-6 68h-25z', pl);
+    P(ctx, 'M157 515q14-8 27 2l-6 14q-12-4-23 0z', SKIN);
+  }
+  if (fit === 'prep') P(ctx, 'M157 405h88l18 100H140zM180 420l-12 82M222 420l12 82M201 425v78', pl);
+  P(ctx, 'M188 240h24v35h-24z', SKIN);
+  P(ctx, TORSO, top);
+  if (fit === 'plaid') {
+    P(ctx, 'M184 256h32v17h-32z', pl);
+    P(ctx, 'M155 401h92l2 15h-96zM176 412l-28-14v30zm0 0l28-14v30zm-4 4l-12 50 14-6 5 10zm9 0l20 46-13-4-7 9z', pl);
+  }
+  if (fit === 'prep') { P(ctx, 'M183 268l17 16 17-16', '#fff'); P(ctx, 'M194 284h12l5 45-11 12-11-12z', pl); }
+  if (fit === 'hoodie') P(ctx, 'M170 275q30 34 60 0M172 360h58l8 35h-74zM192 296v34M208 296v34', null);
+  if (fit === 'cardigan') { P(ctx, 'M186 268L200 330l14-62z', '#fff8f2'); [345, 368, 391].forEach(v => E(ctx, 200, v, 4, 4, '#fff', true)); }
+  if (fit === 'pajamas') { P(ctx, 'M183 268l17 30 17-30M200 298v108', null); [[180,330],[222,355],[180,385],[165,480],[238,540],[155,590]].forEach(([a,b]) => E(ctx, a, b, 5, 5, '#fff')); }
+  arms(ctx, o, top, ['hoodie', 'cardigan', 'pajamas', 'prep'].includes(fit), () => {
+    P(ctx, 'M224 381q0-5 5-5h14q5 0 5 5v30q0 5-5 5h-14q-5 0-5-5z', '#f58fb5');
+    E(ctx, 244, 390, 11, 11, SKIN, true);
+  });
+  P(ctx, HEAD, SKIN);
+  face(ctx, o, '#6f8580', true);
+  P(ctx, 'M127 180C115 100 160 72 200 74s88 25 74 112q-18-25-20-55q-20 22-40 22q8-18 6-35q-30 45-77 52q4-12 2-22q-10 12-18 32', '#3a231f');
+  P(ctx, 'M130 160q-12 50 8 75t-8 60q28-18 18-52t-10-83M270 160q12 50-8 75t8 60q-28-18-18-52t10-83', '#3a231f');
+  shine(ctx, 'M155 105q20-18 48-20M222 90q18 6 28 18');
+  P(ctx, 'M131 137l-24-13v27zm0 0l20-16 3 24zM128 140l-20 100 12-6 6 12 8-103M269 137l24-13v27zm0 0l-20-16-3 24zM272 140l20 100-12-6-6 12-8-103', '#f7c3d5');
+  ctx.restore();
+}
+
+function drawTori(ctx, x, y, scale, opts) {
+  const o = options(opts), skin = SKIN;
+  begin(ctx, x, y, scale);
+  ctx.save();
+  E(ctx, 200, 98, 30, 26, '#8a4b2d', true);
+  ctx.restore();
+  legs(ctx, '#55779c', '#ffffff', false);
+  P(ctx, 'M188 240h24v35h-24z', skin);
+  P(ctx, TORSO, '#fff');
+  P(ctx, 'M183 268Q162 280 164 310q12 40-5 98h30l-5-85zM217 268q19 10 26 45q-16 40 2 95h-34l5-85z', '#3157c8');
+  P(ctx, 'M227 310l4 9h10l-8 6 3 10-9-6-9 6 3-10-8-6h10z', '#ffd447');
+  arms(ctx, o, '#fff', false, () => E(ctx, 240, 394, 11, 11, skin, true));
+  P(ctx, HEAD, skin);
+  face(ctx, o, '#1fa9a6', true);
+  P(ctx, 'M130 185C118 115 155 92 200 92s82 23 70 93q-12-22-16-50q-18 8-30-8q-4 16-18 20q2-12-2-20q-14 24-34 26q2-10-1-15q-18 16-27 17q-10 8-12 30', '#8a4b2d');
+  shine(ctx, 'M158 112q18-12 40-14M188 84q10-8 22-4');
+  P(ctx, 'M180 112q20 10 40 0', null);
+  P(ctx, 'M140 140l24-14 4 8-24 14z', '#8fe3c4');
+  P(ctx, 'M146 154l24-12 3 8-23 12z', '#ffd447');
+  ctx.save(); ctx.strokeStyle = '#e8b23a'; ctx.lineWidth *= 1.8;
+  P(ctx, 'M135 212a11 11 0 1 0 1 0M265 212a11 11 0 1 0 1 0');
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawMom(ctx, x, y, scale, opts) {
+  const o = options(opts);
+  begin(ctx, x, y, scale);
+  const head = draw => { ctx.save(); ctx.translate(200, 250); ctx.scale(.92, .92); ctx.translate(-200, -250); draw(); ctx.restore(); };
+  head(() => P(ctx, 'M200 80C125 80 120 150 122 215q0 55-15 80q45 18 75-10h36q30 28 75 10q-15-25-15-80c2-65-3-135-78-135', '#33201d'));
+  legs(ctx, '#6c6a80', '#b9788a', false);
+  P(ctx, 'M188 235h24v40h-24z', SKIN);
+  P(ctx, TORSO, '#fff3e2');
+  P(ctx, 'M183 268Q162 280 164 310q12 40-9 135h38q-5-95-9-175zM217 268q19 10 26 45q-16 40 6 132h-40q5-95 8-177z', '#9dbb98');
+  ctx.save(); ctx.strokeStyle = '#d9a52f'; P(ctx, 'M189 268q11 32 22 0', null); E(ctx, 200, 286, 3.5, 3.5, '#f2c14e'); ctx.restore();
+  arms(ctx, o, '#9dbb98', true, () => {
+    P(ctx, 'M252 377q22-3 18 14t-20 10', null);
+    P(ctx, 'M222 368h32v34q-2 10-16 10t-16-10z', '#fff');
+    E(ctx, 238, 368, 16, 4, '#7a4a35', true);
+    E(ctx, 248, 392, 10, 10, SKIN, true);
+  });
+  head(() => {
+    P(ctx, HEAD, SKIN);
+    face(ctx, o, '#6b4430', false);
+    P(ctx, 'M128 190C112 105 155 80 200 80s90 25 72 110q-10-35-28-58q-6-18-22-32q-20 40-65 52q-20 12-29 38', '#33201d');
+    shine(ctx, 'M150 112q16-18 40-23M238 98q14 8 22 22');
+    E(ctx, 133, 214, 6, 8, '#f2c14e', true); E(ctx, 267, 214, 6, 8, '#f2c14e', true);
+  });
+  ctx.restore();
+}
+
+const g=document.getElementById('c').getContext('2d'),s={expr:'sweet',outfit:'plaid'};
+for(const [id,key,list] of [['e','expr',['sweet','tired','shock','beet','laugh']],['o','outfit',['plaid','prep','hoodie','cardigan','pajamas']]])
+  for(const v of list){const b=document.createElement('button');b.textContent=v;b.onclick=()=>s[key]=v;document.getElementById(id).append(b);}
+(function frame(n){const t=n/1000,a={expr:s.expr,outfit:s.outfit,blink:t%3.2>3?1:0,gesture:Math.sin(t*2)*.5,mouthOpen:t%5<1.5?Math.abs(Math.sin(t*11))*.8:0};
+g.clearRect(0,0,900,600);
+drawTori(g,170,570,.95,{blink:a.blink});drawMom(g,730,570,1,{blink:a.blink});drawMomo(g,450,580,1.1,a);
+requestAnimationFrame(frame);})(0);
+</script></body></html>
